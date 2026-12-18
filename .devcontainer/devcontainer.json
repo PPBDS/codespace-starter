@@ -27,7 +27,7 @@
   // OTHER repos (e.g., cloning a sibling package and pushing to it)
   // requires a one-time `gh auth login` per Codespace — that's by design,
   // not a bug. The built-in token is read-mostly outside the home repo.
-  "image": "ghcr.io/ppbds/devcontainer:1.3.8",
+  "image": "ghcr.io/ppbds/devcontainer:sha-da33114",
 
   // Forward the R tutorial server's port SILENTLY. learnr2::run_tutorial()
   // (which the R Tutorials extension calls) always serves on port 7446 and

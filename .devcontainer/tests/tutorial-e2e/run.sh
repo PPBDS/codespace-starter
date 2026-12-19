@@ -35,7 +35,7 @@ out="${TUTORIAL_E2E_OUT:-/tmp/tutorial-e2e}"
 # The image pre-renders every tutorial here (prerender_tutorials() in the
 # Dockerfile); learnr2 reuses that render when its stamp is current.
 root="${TUTORIAL_E2E_CACHE:-/home/rstudio/.cache/R/learnr2}"
-pkg="${TUTORIAL_E2E_PACKAGE:-vscode.tutorials}"
+pkg="${TUTORIAL_E2E_PACKAGE:-techne.tutorials}"
 name="${TUTORIAL_E2E_TUTORIAL:-orientation}"
 leave="${TUTORIAL_E2E_LEAVE:-3}"
 playwright_version="${PLAYWRIGHT_VERSION:-1.64.1}"

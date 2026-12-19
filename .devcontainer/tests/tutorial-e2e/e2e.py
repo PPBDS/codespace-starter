@@ -378,7 +378,7 @@ def cmd_load(args):
 
 def main(argv):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--package", default="vscode.tutorials")
+    p.add_argument("--package", default="techne.tutorials")
     p.add_argument("--tutorial", default="orientation")
     p.add_argument("--shots", help="directory for a screenshot when a browser step fails")
     p.add_argument("--legacy", action="store_true",

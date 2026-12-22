@@ -8,7 +8,7 @@
   // One image for everyone, pinned to an exact release, never `:latest`.
   // Its contents are in the PPBDS/devcontainers Dockerfile. The tests and
   // the banner read the tag from this line.
-  "image": "ghcr.io/ppbds/devcontainer:1.4.3",
+  "image": "ghcr.io/ppbds/devcontainer:1.4.4",
 
   // Both servers open their own browser tab, so the "port is available"
   // pop-up would only offer a second, wrong one. "silent" keeps the
@@ -48,9 +48,6 @@
       ],
 
       "settings": {
-
-        // Copilot Chat reads an AGENTS.md at the top of the open folder.
-        "chat.useAgentsMdFile": true,
 
         // R terminals run arf. The path is a link the image provides.
         "r.consolePath": "/usr/local/bin/arf",

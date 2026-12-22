@@ -70,10 +70,16 @@ else
   fail "dotfiles: wrote ~/.git-credentials or the unset-token snippet"
 fi
 if grep -q '^auth login' "$home/calls"; then fail "dotfiles: gh auth login was run"; else ok "dotfiles: gh auth login not run"; fi
-if [[ "$(cat "$home/.config/codespace-starter/student-repo")" == "$repo" && -f "/workspaces/$repo/AGENTS.md" ]]; then
-  ok "dotfiles: marker written and AGENTS.md copied"
+if [[ "$(cat "$home/.config/codespace-starter/student-repo")" == "$repo" ]]; then
+  ok "dotfiles: marker written"
 else
-  fail "dotfiles: marker or AGENTS.md missing"
+  fail "dotfiles: marker missing"
+fi
+# The new repo holds nothing the student did not put there.
+if [[ -z "$(find "/workspaces/$repo" -mindepth 1 -maxdepth 1 ! -name .git)" ]]; then
+  ok "dotfiles: the new repo is empty"
+else
+  fail "dotfiles: connect-repo put files in the new repo: $(ls -A "/workspaces/$repo")"
 fi
 rm -rf "/workspaces/$repo"
 

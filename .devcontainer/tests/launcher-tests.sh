@@ -294,19 +294,11 @@ else
   fail "terminal.integrated.initialHint is not false (the Copilot CLI hint would return)"
 fi
 
-# ---- plumbing hidden from the Explorer (.vscode/settings.json) ----------
-# Workspace-scoped: in devcontainer.json it would hide .github in students'
-# own repos too.
-ws="$here/../.vscode/settings.json"
-if [[ -f "$ws" ]] && grep -qF '".devcontainer": true' "$ws" && grep -qF '".github": true' "$ws"; then
-  ok ".devcontainer and .github hidden via workspace settings"
+# ---- nothing is hidden from the Explorer ---------------------------------
+if grep -qsE '"files\.exclude"' "$here/devcontainer.json" "$here/../.vscode/settings.json"; then
+  fail "files.exclude is set: students should see every folder"
 else
-  fail ".vscode/settings.json missing or no longer hides .devcontainer / .github"
-fi
-if grep -qE '"files\.exclude"' "$here/devcontainer.json"; then
-  fail "files.exclude is in devcontainer.json — that would apply to students' own repos too"
-else
-  ok "files.exclude is not machine-wide"
+  ok "no folder is hidden from the Explorer"
 fi
 
 # ---- verdict ------------------------------------------------------------

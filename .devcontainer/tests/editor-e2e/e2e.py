@@ -219,6 +219,30 @@ def run(page):
     else:
         fail(f"View(mtcars) opened no data viewer; tabs: {tabs(page)}")
     seen.extend(notifications(page))
+
+    # A second R terminal, from the terminal profile (the "+" menu), must
+    # take the keyboard: typing without a click has to land in it, not in
+    # the first R terminal.
+    command(page, "Terminal: Create New Terminal (With Profile)")
+    box = page.locator(".quick-input-widget input")
+    box.wait_for(state="visible", timeout=15000)
+    box.fill("R Terminal")
+    page.locator(".quick-input-list .monaco-list-row").first.wait_for(timeout=15000)
+    time.sleep(0.5)
+    print("profile picked:", page.locator(".quick-input-list .monaco-list-row").first.text_content())
+    page.keyboard.press("Enter")
+    time.sleep(20)
+    page.keyboard.type("1 + 41", delay=20)
+    page.keyboard.press("Enter")
+    time.sleep(3)
+    shot(page, "4c-profile-terminal")
+    text = terminal_text(page)
+    print("R terminal from the profile:\n" + text)
+    if "[1] 42" in text and "View(mtcars)" not in text:
+        ok("an R terminal opened from the profile takes the keyboard")
+    else:
+        fail("an R terminal opened from the profile did not take the keyboard")
+    seen.extend(notifications(page))
     bar = status_bar(page)
 
     # Open the notification centre so dismissed toasts are counted too.

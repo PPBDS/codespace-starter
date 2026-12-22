@@ -1,16 +1,19 @@
 # Real-Codespace check: create a Codespace from a branch, inspect it over
 # SSH, delete it. See .devcontainer/tests/codespace-check.sh.
 #
-# Run by hand (Actions tab, or `gh workflow run codespace-check.yml -f
-# branch=<branch>`), because each run creates a billed Codespace and a
-# branch without a prebuild can take 25 minutes to start.
+# Runs after every push to main, once the prebuilds have finished, so a
+# stale prebuild or a wrong image is caught before a student meets it. Also
+# by hand: `gh workflow run codespace-check.yml -f branch=<branch>` (a
+# branch without a prebuild can take 25 minutes to start).
 #
-# Needs a repository secret CODESPACES_TOKEN: a personal access token with
+# Needs the repository secret CODESPACES_TOKEN: a personal access token with
 # the `codespace` and `repo` scopes. The workflow's own token cannot create
-# Codespaces.
+# Codespaces. Each run creates a short Codespace billed to the token's owner.
 name: codespace-check
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       branch:
@@ -18,16 +21,22 @@ on:
         required: true
         default: main
 
+# A newer push replaces the check of an older one.
+concurrency:
+  group: codespace-check-${{ inputs.branch || github.ref_name }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
       - name: Create, inspect and delete a Codespace
         env:
           GH_TOKEN: ${{ secrets.CODESPACES_TOKEN }}
-          BRANCH: ${{ inputs.branch }}
+          BRANCH: ${{ inputs.branch || github.ref_name }}
+          CODESPACE_CHECK_WAIT_PREBUILD: ${{ github.event_name == 'push' && '1' || '' }}
         run: |
           if [ -z "$GH_TOKEN" ]; then
             echo "::error::Add a repository secret CODESPACES_TOKEN (personal access token with the codespace and repo scopes)."

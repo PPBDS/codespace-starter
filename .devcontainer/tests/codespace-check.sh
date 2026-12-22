@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
 # Real-Codespace check: create a Codespace from a branch of this repo, look
 # inside it over SSH, and delete it. It covers what only the Codespaces
-# service does: starting from the branch, installing the listed extensions,
-# and running onCreateCommand. The editor window and the editor settings
-# are editor-e2e's job.
+# service does: starting from the branch's latest commit (a stale prebuild
+# starts from an older one), with the image that commit pins, installing
+# the listed extensions, and running onCreateCommand. The editor window and
+# the editor settings are editor-e2e's job.
 #
 #   bash .devcontainer/tests/codespace-check.sh [branch]     (default: main)
+#
+# With CODESPACE_CHECK_WAIT_PREBUILD=1 it first waits until no prebuild of
+# the branch is still running, so it tests the prebuild students will get.
 #
 # Needs `gh` signed in with the `codespace` scope, and an image with an SSH
 # server (1.4.1 or later). A branch without a prebuild took between 6 and
@@ -23,12 +27,32 @@ fail() { printf 'FAIL %s\n' "$*"; fails=$((fails + 1)); }
 
 cleanup() { if [ -n "$name" ]; then gh codespace delete -c "$name" --force >/dev/null 2>&1 || true; fi; }
 trap cleanup EXIT
+trap 'exit 130' INT TERM
 
 # What the branch's devcontainer.json asks for.
 json="$(gh api -X GET "repos/$repo/contents/.devcontainer/devcontainer.json" -f ref="$branch" --jq .content | base64 -d)"
 image="$(printf '%s' "$json" | grep -o 'ghcr\.io/ppbds/devcontainer:[0-9a-z][0-9a-z.-]*' | head -1)"
 r_pin="$(printf '%s' "$json" | grep -oE '"reditorsupport\.r@[0-9.]+"' | tr -d '"')"
-echo "branch $branch, image $image, $r_pin"
+head="$(gh api "repos/$repo/commits/$branch" --jq .sha)"
+echo "branch $branch at ${head:0:7}, image $image, $r_pin"
+
+# Prebuild runs can finish out of order, and the last to finish is the one
+# Codespaces uses; wait for all of them. A run for the latest commit may
+# take a minute to appear.
+prebuilds() {
+  gh api -X GET "repos/$repo/actions/runs" -f branch="$branch" -f per_page=30 \
+    --jq "[.workflow_runs[] | select(.path | startswith(\"dynamic/codespaces\")) | $1] | length"
+}
+if [ "${CODESPACE_CHECK_WAIT_PREBUILD:-}" = 1 ]; then
+  waited=0
+  until [ "$(prebuilds "select(.head_sha == \"$head\")")" -gt 0 ] || [ "$waited" -ge 300 ]; do sleep 20; waited=$((waited + 20)); done
+  if [ "$(prebuilds "select(.head_sha == \"$head\")")" -gt 0 ]; then echo "prebuild run found for ${head:0:7}"; else echo "no prebuild run for ${head:0:7} after 5 minutes; going on"; fi
+  until [ "$(prebuilds 'select(.status != "completed")')" = 0 ]; do
+    if [ "$waited" -gt 3600 ]; then fail "prebuilds still running after an hour"; exit 1; fi
+    sleep 30; waited=$((waited + 30))
+  done
+  echo "no prebuild is running (waited $waited s)"
+fi
 
 start=$(date +%s)
 name="$(gh codespace create -R "$repo" -b "$branch" -m "$machine" -d "codespace-check" \
@@ -64,6 +88,9 @@ echo "bundled=\$(grep -h '^Config/vscode-R/source-revision' \$(find "\$ext" -pat
 echo "sess=\$(Rscript -e 'cat(read.dcf(system.file("DESCRIPTION", package = "sess"), "Config/vscode-R/source-revision"))' 2>/dev/null)"
 echo "connect=\$(test -x ~/.local/bin/connect-repo && echo yes)"
 echo "branch=\$(git -C /workspaces/codespace-starter rev-parse --abbrev-ref HEAD)"
+echo "commit=\$(git -C /workspaces/codespace-starter rev-parse HEAD)"
+echo "pin=\$(grep -o 'ghcr\.io/ppbds/devcontainer:[0-9a-z][0-9a-z.-]*' /workspaces/codespace-starter/.devcontainer/devcontainer.json | head -1)"
+echo "pulled=\$(cd /workspaces/.codespaces/.persistedshare && grep -ho 'ghcr\.io/ppbds/devcontainer:[0-9a-z][0-9a-z.-]*' creation.log prebuild-template-creation.log 2>/dev/null | sort -u | tr '\n' ' ' | sed 's/ \$//')"
 echo "tidyverse=\$(Rscript -e 'suppressMessages(library(tidyverse)); cat("yes")' 2>/dev/null)"
 REMOTE
 )"
@@ -76,6 +103,10 @@ if [ -n "$(fact bundled)" ] && [ "$(fact bundled)" = "$(fact sess)" ]; then ok "
 # an editor connects, so they are not checked here; editor-e2e covers them.)
 if [ "$(fact connect)" = yes ]; then ok "onCreateCommand ran (connect-repo is installed)"; else fail "connect-repo is not installed"; fi
 if [ "$(fact branch)" = "$branch" ]; then ok "workspace is on $branch"; else fail "workspace is on '$(fact branch)', not $branch"; fi
+# A stale prebuild shows up here: an older commit, and with it an older image.
+if [ "$(fact commit)" = "$head" ]; then ok "workspace is at the branch's latest commit (${head:0:7})"; else fail "workspace is at '$(fact commit)', not the branch's latest commit $head (stale prebuild?)"; fi
+if [ "$(fact pin)" = "$image" ]; then ok "the Codespace's devcontainer.json pins $image"; else fail "the Codespace's devcontainer.json pins '$(fact pin)', not $image"; fi
+if [ "$(fact pulled)" = "$image" ]; then ok "the container was made from $image"; else fail "the container was made from '$(fact pulled)', not $image"; fi
 if [ "$(fact tidyverse)" = yes ]; then ok "R loads the tidyverse"; else fail "R cannot load the tidyverse"; fi
 
 if [ "$fails" -gt 0 ]; then echo; echo "$fails check(s) failed"; exit 1; fi

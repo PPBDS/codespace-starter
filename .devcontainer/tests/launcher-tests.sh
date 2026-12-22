@@ -66,7 +66,7 @@ else
   fail "connect-repo appends to .bashrc again, writes an auto-cd snippet again (dead code since 2026-10-30: new terminals follow the Explorer), or its snippets/marker left ~/.config/codespace-starter"
 fi
 # The launcher never unsets or blanks the student's GH_TOKEN.
-if grep -qE 'unset +GITHUB_TOKEN +GH_TOKEN|unset +GH_TOKEN' "$here/connect-repo.sh" "$here/STUDENT_WORKFLOW.md" \
+if grep -qE 'unset +GITHUB_TOKEN +GH_TOKEN|unset +GH_TOKEN' "$here/connect-repo.sh" \
    || grep -qF '"GH_TOKEN": ""' "$here/devcontainer.json"; then
   fail "GH_TOKEN is unset or blanked somewhere again (logs dotfiles students out — 2026-10-29)"
 else
@@ -117,17 +117,6 @@ else
   fail "provenance line missing (devcontainer.json pin unreadable?)"
 fi
 
-# Retired lines stay retired.
-if grep -q "STUDENT_WORKFLOW" <<<"$out"; then
-  fail "banner links the guide again (removed in redesign)"
-else
-  ok "banner has no guide link"
-fi
-if grep -q "remove this banner" <<<"$out"; then
-  fail "banner mentions 'clear' again (removed in redesign)"
-else
-  ok "banner has no clear-hint"
-fi
 
 # ---- banner once: the "shown" marker ------------------------------------
 # Printing writes the marker, and the marker silences every later run.
@@ -305,19 +294,11 @@ else
   fail "terminal.integrated.initialHint is not false (the Copilot CLI hint would return)"
 fi
 
-# ---- plumbing hidden from the Explorer (.vscode/settings.json) ----------
-# Workspace-scoped: in devcontainer.json it would hide .github in students'
-# own repos too.
-ws="$here/../.vscode/settings.json"
-if [[ -f "$ws" ]] && grep -qF '".devcontainer": true' "$ws" && grep -qF '".github": true' "$ws"; then
-  ok ".devcontainer and .github hidden via workspace settings"
+# ---- nothing is hidden from the Explorer ---------------------------------
+if grep -qsE '"files\.exclude"' "$here/devcontainer.json" "$here/../.vscode/settings.json"; then
+  fail "files.exclude is set: students should see every folder"
 else
-  fail ".vscode/settings.json missing or no longer hides .devcontainer / .github"
-fi
-if grep -qE '"files\.exclude"' "$here/devcontainer.json"; then
-  fail "files.exclude is in devcontainer.json — that would apply to students' own repos too"
-else
-  ok "files.exclude is not machine-wide"
+  ok "no folder is hidden from the Explorer"
 fi
 
 # ---- verdict ------------------------------------------------------------

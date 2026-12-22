@@ -1,13 +1,9 @@
-# Launcher tests: run setup.sh, welcome.sh and the connect-repo wrapper inside the SAME
-# pinned image students get, and assert the banner, wrapper, and usage paths
-# behave (see .devcontainer/tests/launcher-tests.sh for exactly what's
-# covered, and what deliberately isn't — anything needing a GitHub login).
+# Launcher tests: run setup.sh, welcome.sh and the connect-repo wrapper inside
+# the pinned image students get. What is covered is listed in
+# .devcontainer/tests/launcher-tests.sh.
 #
-# The image tag is read LIVE from devcontainer.json by the first job, so this
-# workflow is NOT an extra location for the pin-bump checklist (the "bump it
-# everywhere" list in devcontainer.json / the devcontainers runbook stays at
-# five). The container runs as its default user (root), matching the tutorial
-# repos' student-env jobs — a non-root user hits /github/home permission
+# The image tag is read from devcontainer.json, so there is no second pin.
+# The container runs as root; a non-root user hits /github/home permission
 # problems in container jobs.
 name: launcher-tests
 
@@ -28,7 +24,7 @@ jobs:
       - uses: actions/checkout@v5
       - id: get
         run: |
-          img="$(grep -o 'ghcr\.io/ppbds/devcontainer:[0-9][0-9.]*' .devcontainer/devcontainer.json | head -1)"
+          img="$(grep -o 'ghcr\.io/ppbds/devcontainer:[0-9a-z][0-9a-z.-]*' .devcontainer/devcontainer.json | head -1)"
           if [ -z "$img" ]; then
             echo "::error file=.devcontainer/devcontainer.json::could not extract the image pin (ghcr.io/ppbds/devcontainer:X.Y.Z) — did the pin line change format?"
             exit 1
@@ -36,15 +32,12 @@ jobs:
           echo "image=$img" >> "$GITHUB_OUTPUT"
           echo "testing against $img"
 
-  # shellcheck runs on the plain runner (preinstalled there, absent from the
-  # student image) and enforces the repo's stated shell convention, which was
-  # honored but unenforced until now. All three scripts were clean when this
-  # was added, so any finding is a genuine regression.
+  # shellcheck is preinstalled on the runner and absent from the student image.
   shellcheck:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - run: shellcheck .devcontainer/setup.sh .devcontainer/welcome.sh .devcontainer/connect-repo.sh .devcontainer/tests/launcher-tests.sh .devcontainer/tests/tutorial-e2e/run.sh
+      - run: shellcheck .devcontainer/setup.sh .devcontainer/welcome.sh .devcontainer/connect-repo.sh .devcontainer/tests/launcher-tests.sh .devcontainer/tests/tutorial-e2e/run.sh .devcontainer/tests/editor-e2e/run.sh .devcontainer/tests/codespace-check.sh
 
   test:
     needs: pin
@@ -57,8 +50,7 @@ jobs:
 
       - name: Run launcher tests
         run: |
-          # The checkout is owned by a different uid than the container user;
-          # welcome.sh's provenance line runs `git log` here and would hit
-          # git's dubious-ownership refusal without this.
+          # The checkout belongs to another uid; without this, welcome.sh's
+          # `git log` is refused as dubious ownership.
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           bash .devcontainer/tests/launcher-tests.sh

@@ -1,16 +1,11 @@
 #!/usr/bin/env bash
 #
-# launcher-tests.sh — CI tests for the launcher scripts (setup.sh, welcome.sh
-# and the connect-repo wrapper). Run INSIDE the student image (see
-# .github/workflows/launcher-tests.yml), where setup.sh's $HOME side effects
-# (wrapper install, .bashrc appends) land in a throwaway container home.
+# Tests for setup.sh, welcome.sh and the connect-repo wrapper. Runs inside
+# the student image (.github/workflows/launcher-tests.yml). Locally, use a
+# throwaway HOME, or it edits your real ~/.bashrc:
+#   HOME=$(mktemp -d) bash .devcontainer/tests/launcher-tests.sh
 #
-# Also runnable locally — but ONLY with a sandbox HOME, or it will edit your
-# real ~/.bashrc:   HOME=$(mktemp -d) bash .devcontainer/tests/launcher-tests.sh
-#
-# Scope: everything testable without a GitHub login. connect-repo's real work
-# (gh auth, repo creation, the closing "Connected:" line) is deliberately out
-# of scope — that stays a manual check in a live Codespace.
+# Out of scope: anything that needs a GitHub login (connect-repo's real work).
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"   # .devcontainer
@@ -35,9 +30,8 @@ else
   fail "wrapper missing or not executable at $wrapper"
 fi
 
-# The starter's whole footprint in ~/.bashrc is one sourcing block (2026-10-30
-# consolidation): the prompt and the banner hook live in bashrc.d, and
-# connect-repo adds its snippets there too, never to ~/.bashrc.
+# The starter's whole footprint in ~/.bashrc is one sourcing block; the
+# prompt, the banner hook and connect-repo's snippets live in bashrc.d.
 n="$(grep -cF 'codespace-starter:bashrc.d' "$HOME/.bashrc" 2>/dev/null || true)"
 if [[ "$n" -eq 1 ]]; then
   ok "bashrc.d sourcing block appended exactly once after two runs"
@@ -61,9 +55,7 @@ if [[ -f "$bashrc_d/20-banner.sh" ]] && grep -qF "welcome.sh" "$bashrc_d/20-bann
 else
   fail "bashrc.d/20-banner.sh missing or does not name welcome.sh"
 fi
-# connect-repo's own snippets and marker are out of scope here (they need a
-# GitHub login), but their paths must stay inside the one state directory:
-# guard the strings the script writes.
+# connect-repo's snippets and marker must stay inside the one state directory.
 # shellcheck disable=SC2016  # the $state_dir / $HOME below are literal text being searched for, not expansions
 if grep -qF 'bashrc_d/30-github-token.sh' "$here/connect-repo.sh" \
    && ! grep -qF 'auto-cd.sh' "$here/connect-repo.sh" \
@@ -73,25 +65,21 @@ if grep -qF 'bashrc_d/30-github-token.sh' "$here/connect-repo.sh" \
 else
   fail "connect-repo appends to .bashrc again, writes an auto-cd snippet again (dead code since 2026-10-30: new terminals follow the Explorer), or its snippets/marker left ~/.config/codespace-starter"
 fi
-# The GH_TOKEN rule (2026-10-29): never unset or blank the student's own token.
+# The launcher never unsets or blanks the student's GH_TOKEN.
 if grep -qE 'unset +GITHUB_TOKEN +GH_TOKEN|unset +GH_TOKEN' "$here/connect-repo.sh" "$here/STUDENT_WORKFLOW.md" \
    || grep -qF '"GH_TOKEN": ""' "$here/devcontainer.json"; then
   fail "GH_TOKEN is unset or blanked somewhere again (logs dotfiles students out — 2026-10-29)"
 else
   ok "GH_TOKEN is never unset or blanked"
 fi
-# And GITHUB_TOKEN is not blanked in terminals either (removed 2026-10-30): a
-# raw Codespace must look like a raw Codespace, with gh signed in as the
-# built-in token, so the GitHub tutorials' transcripts and connect-repo's
-# `unset GITHUB_TOKEN` step are both true. Dropping the token is the
-# student's (or connect-repo's) move, never the launcher's.
+# Nor GITHUB_TOKEN: dropping it is the student's or connect-repo's move.
 if grep -qF '"GITHUB_TOKEN": ""' "$here/devcontainer.json"; then
   fail "GITHUB_TOKEN is blanked in terminals again (signs gh out in a raw Codespace — 2026-10-30)"
 else
   ok "GITHUB_TOKEN is not blanked in terminals"
 fi
 
-# Retired side effects must stay retired (one-terminal design, 2026-10).
+# Retired side effects stay retired.
 if grep -qs 'workspace.trust' "$HOME/.vscode-remote/data/User/settings.json"; then
   fail "a trust setting was written again (dead code — see devcontainer.json)"
 else
@@ -99,15 +87,12 @@ else
 fi
 
 # ---- welcome.sh with no markers: banner ---------------------------------
-# The "shown" marker is normally touched 10 s after printing; the tests set
-# the delay to 0 so it lands immediately, and clear it before every run that
-# expects a banner.
+# The tests set the "shown" marker's delay to 0 and clear the marker before
+# every run that expects a banner.
 shown="$state_dir/banner-shown"
 export CODESPACE_STARTER_BANNER_DELAY=0
-# The hook also requires a terminal on stdout (so the devcontainer env probe's
-# invisible interactive shell never consumes the one showing); CI has no pty,
-# so the tests opt out of that one test explicitly. The probe case itself is
-# tested below by NOT setting it.
+# The hook needs a terminal on stdout; CI has none, so these tests opt out.
+# The no-terminal case is tested below by not opting out.
 export CODESPACE_STARTER_BANNER_FORCE=1
 rm -f "$shown"
 if ! out="$(bash "$here/welcome.sh")"; then
@@ -132,7 +117,7 @@ else
   fail "provenance line missing (devcontainer.json pin unreadable?)"
 fi
 
-# Retired lines must stay retired (redesign, 2026-08-15).
+# Retired lines stay retired.
 if grep -q "STUDENT_WORKFLOW" <<<"$out"; then
   fail "banner links the guide again (removed in redesign)"
 else
@@ -145,9 +130,7 @@ else
 fi
 
 # ---- banner once: the "shown" marker ------------------------------------
-# Printing must schedule the marker (delay 0 here, so it lands at once), and
-# the marker must silence every later run — this is "banner only in the
-# first terminal" (David, 2026-10-05).
+# Printing writes the marker, and the marker silences every later run.
 sleep 1
 if [[ -f "$shown" ]]; then
   ok "shown marker written after the banner printed"
@@ -162,11 +145,8 @@ else
 fi
 
 # ---- the .bashrc hook end to end ----------------------------------------
-# An interactive bash with this HOME must print the banner from the hook
-# setup.sh installed — this is the whole delivery path now that there is no
-# postAttach terminal. (-i without a tty makes bash grumble on stderr about
-# job control; that is noise, hence 2>/dev/null.) Then, with the marker it
-# just wrote, a second interactive shell must be clean.
+# An interactive bash prints the banner from the installed hook; a second one
+# prints nothing. (bash -i without a tty complains on stderr, hence 2>/dev/null.)
 rm -f "$shown"
 hook_out="$(bash -ic 'true' 2>/dev/null || true)"
 if grep -q "YOUR CODESPACE IS READY" <<<"$hook_out"; then
@@ -182,8 +162,8 @@ else
   ok "second interactive shell is clean"
 fi
 
-# The env-probe case: an interactive shell WITHOUT a terminal on stdout (what
-# userEnvProbe spawns) must neither print nor consume the one showing.
+# An interactive shell with no terminal on stdout (the editor's environment
+# probe) neither prints the banner nor uses up its one showing.
 rm -f "$shown"
 probe_out="$(CODESPACE_STARTER_BANNER_FORCE='' bash -ic 'true' 2>/dev/null || true)"
 if grep -q "YOUR CODESPACE IS READY" <<<"$probe_out"; then
@@ -199,8 +179,7 @@ else
 fi
 
 # ---- wrapper ------------------------------------------------------------
-# From a foreign directory: args must forward, and the real script must still
-# self-locate (this is why it's an exec wrapper, not a symlink — see setup.sh).
+# From another directory: arguments forward and the real script finds itself.
 if (cd /tmp && "$wrapper" --help | grep -q "connect-repo — create or connect"); then
   ok "wrapper --help works from a foreign directory"
 else
@@ -222,8 +201,7 @@ else
 fi
 
 # ---- welcome.sh with marker: silence ------------------------------------
-# connect-repo reports the connected repo itself; once its marker exists the
-# banner must print nothing at all, in the hook and when run directly.
+# Once connect-repo's marker exists the banner prints nothing.
 echo "test-repo" > "$marker"
 rm -f "$shown"
 out2="$(bash "$here/welcome.sh")"
@@ -241,10 +219,8 @@ fi
 rm -f "$marker"
 
 # ---- wrapper-install failure: banner must fall back to the long form ----
-# Simulate the install failing by making $HOME/.local/bin a regular FILE
-# (mkdir -p then fails even as root). setup.sh is non-fatal by design, so the
-# banner must then advertise the long-form command instead of a
-# `connect-repo` that doesn't exist (Copilot review, PR #50).
+# $HOME/.local/bin as a regular file makes the install fail; the banner must
+# then name the long-form command, not a `connect-repo` that does not exist.
 sandbox="$(mktemp -d)"
 mkdir -p "$sandbox/.local"
 : > "$sandbox/.local/bin"
@@ -263,15 +239,14 @@ fi
 rm -rf "$sandbox"
 
 # ---- devcontainer.json wiring -------------------------------------------
-# Guards the intent only (the effects are client behaviors, verified live).
+# Guards intent only; the effects are editor behaviour.
 # shellcheck disable=SC2016  # ${containerWorkspaceFolder} is literal JSON text, not a shell expansion
 if grep -qF '"onCreateCommand": "bash ${containerWorkspaceFolder}/.devcontainer/setup.sh"' "$here/devcontainer.json"; then
   ok "onCreateCommand runs setup.sh"
 else
   fail "onCreateCommand does not run setup.sh (nothing would install the banner hook)"
 fi
-# (environmentChangesIndicator is in this list because VS Code deleted the
-# setting in 2025-10; re-adding it would be dead config.)
+# (VS Code deleted environmentChangesIndicator; re-adding it would do nothing.)
 for key in postAttachCommand terminal.integrated.hideOnStartup terminal.integrated.environmentChangesRelaunch terminal.integrated.environmentChangesIndicator; do
   if grep -E "^\s*\"$key\"" "$here/devcontainer.json" >/dev/null; then
     fail "$key is set again (two startup terminals / dead relaunch config would return)"
@@ -279,8 +254,7 @@ for key in postAttachCommand terminal.integrated.hideOnStartup terminal.integrat
     ok "$key is not set"
   fi
 done
-# vscode-R 3.0 settings (image v1.1.7+): the 2.x keys are deprecated and
-# r.plot.useHttpgd would silently lose to r.plot.backend; guard the rename.
+# vscode-R 3.x setting names; the 2.x names are deprecated.
 for key in r.rterm.linux r.plot.useHttpgd; do
   if grep -E "^\s*\"$key\"" "$here/devcontainer.json" >/dev/null; then
     fail "$key is back (deprecated in vscode-R 3.0; use r.consolePath / r.plot.backend)"
@@ -301,10 +275,8 @@ if [[ -n "$pinned" ]]; then
 else
   fail "vscode-R is not version-pinned (an unpinned entry auto-updates and can break plots)"
 fi
-# Lockstep with the image (Copilot, PR #57): the pin must be the version the
-# image BAKES — that .vsix is where the baked sess package came from, so any
-# other version risks the "install sess?" prompt. Only checkable inside the
-# image (CI); skipped on a laptop.
+# The launcher's vscode-R pin must be the version the image bakes, or the
+# editor offers to reinstall `sess`. Checkable only inside the image.
 baked_dir="/home/rstudio/.vscode-remote/extensions"
 if [[ -d "$baked_dir" && -n "$pinned" ]]; then
   if [[ -d "$baked_dir/reditorsupport.r-$pinned" ]]; then
@@ -317,10 +289,8 @@ if [[ -d "$baked_dir" && -n "$pinned" ]]; then
 else
   ok "image lockstep check skipped (not running inside the image)"
 fi
-# Live Server (image v1.3.1+): its ports are silenced because the image's
-# xdg-open opens the clicked file itself; the pop-up's button would open the
-# port root. Forwarding stays on (the tab is served through the forwarded
-# address), so "ignore" would break it — guard the exact value.
+# Live Server's ports are silent because the image's xdg-open opens the
+# clicked file. Forwarding must stay on, so the value is not "ignore".
 if grep -qF '"5500-5510"' "$here/devcontainer.json" \
    && awk '/"5500-5510"/{f=1} f&&/onAutoForward/{print; exit}' "$here/devcontainer.json" | grep -qF '"silent"' \
    && grep -qF '"liveServer.settings.donotShowInfoMsg": true' "$here/devcontainer.json" \
@@ -336,8 +306,8 @@ else
 fi
 
 # ---- plumbing hidden from the Explorer (.vscode/settings.json) ----------
-# Workspace-scoped on purpose: the same setting in devcontainer.json would
-# hide .github in students' own repos as well.
+# Workspace-scoped: in devcontainer.json it would hide .github in students'
+# own repos too.
 ws="$here/../.vscode/settings.json"
 if [[ -f "$ws" ]] && grep -qF '".devcontainer": true' "$ws" && grep -qF '".github": true' "$ws"; then
   ok ".devcontainer and .github hidden via workspace settings"

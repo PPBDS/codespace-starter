@@ -161,7 +161,7 @@ def run(page):
         ok("no first-run notice from GitHub")
 
     # quarto create opens no window or tab.
-    before = len(page.context.pages)
+    before, tabs_before = len(page.context.pages), tabs(page)
     type_in_terminal(page, "cd /tmp && quarto create project default qtest && cd -")
     end = time.time() + 60
     while time.time() < end and "Created qtest.qmd" not in terminal_text(page):
@@ -170,7 +170,7 @@ def run(page):
     shot(page, "1c-quarto")
     if "Created qtest.qmd" not in terminal_text(page):
         fail("quarto create did not create the project:\n" + terminal_text(page)[-400:])
-    elif len(page.context.pages) != before or tabs(page):
+    elif len(page.context.pages) != before or tabs(page) != tabs_before:
         fail(f"quarto create opened something: {len(page.context.pages) - before} new window(s), tabs {tabs(page)}")
     else:
         ok("quarto create opened no window or tab")

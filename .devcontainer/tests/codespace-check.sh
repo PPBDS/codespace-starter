@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Real-Codespace check: create a Codespace from a branch of this repo, look
+# inside it over SSH, and delete it. It covers what only the Codespaces
+# service does: applying devcontainer.json, installing the listed extensions,
+# and running onCreateCommand. The editor window is editor-e2e's job.
+#
+#   bash .devcontainer/tests/codespace-check.sh [branch]     (default: main)
+#
+# Needs `gh` signed in with the `codespace` scope, and an image with an SSH
+# server (1.4.1 or later). A branch without a prebuild takes about 25
+# minutes to start. Usage is billed to whoever runs it.
+set -euo pipefail
+
+repo="${CODESPACE_CHECK_REPO:-PPBDS/codespace-starter}"
+branch="${1:-main}"
+machine="${CODESPACE_CHECK_MACHINE:-basicLinux32gb}"
+limit="${CODESPACE_CHECK_TIMEOUT:-2700}"
+name=""
+fails=0
+ok()   { printf 'OK   %s\n' "$*"; }
+fail() { printf 'FAIL %s\n' "$*"; fails=$((fails + 1)); }
+
+cleanup() { if [ -n "$name" ]; then gh codespace delete -c "$name" --force >/dev/null 2>&1 || true; fi; }
+trap cleanup EXIT
+
+# What the branch's devcontainer.json asks for.
+json="$(gh api "repos/$repo/contents/.devcontainer/devcontainer.json?ref=$branch" --jq .content | base64 -d)"
+image="$(printf '%s' "$json" | grep -o 'ghcr\.io/ppbds/devcontainer:[0-9a-z][0-9a-z.-]*' | head -1)"
+r_pin="$(printf '%s' "$json" | grep -oE '"reditorsupport\.r@[0-9.]+"' | tr -d '"')"
+echo "branch $branch, image $image, $r_pin"
+
+start=$(date +%s)
+name="$(gh codespace create -R "$repo" -b "$branch" -m "$machine" -d "codespace-check" \
+          --idle-timeout 10m --retention-period 1h --default-permissions | tail -1)"
+until [ "$(gh codespace view -c "$name" --json state --jq .state)" = "Available" ]; do
+  if [ $(( $(date +%s) - start )) -gt "$limit" ]; then fail "not available after $limit s"; exit 1; fi
+  sleep 15
+done
+ok "Codespace available after $(( $(date +%s) - start )) s"
+
+in_cs() { gh codespace ssh -c "$name" -- "$@" 2>/dev/null; }
+# The first SSH connection can race the container's start-up.
+for _ in 1 2 3 4 5 6; do in_cs true && break; sleep 20; done
+
+# Extensions land shortly after the container starts; give them time.
+ext=""
+for _ in $(seq 1 20); do
+  ext="$(in_cs 'ls ~/.vscode-remote/extensions 2>/dev/null' || true)"
+  printf '%s\n' "$ext" | grep -q "^${r_pin/@/-}\$" && break
+  sleep 15
+done
+echo "extensions after $(( $(date +%s) - start )) s:"; printf '%s\n' "$ext" | sed 's/^/    /'
+if printf '%s\n' "$ext" | grep -q "^${r_pin/@/-}\$"; then ok "vscode-R is installed at the pinned version ($r_pin)"; else fail "vscode-R $r_pin is not installed"; fi
+if [ "$(printf '%s\n' "$ext" | grep -c '^reditorsupport\.r-[0-9]')" = 1 ]; then ok "exactly one vscode-R version"; else fail "more than one vscode-R version is installed"; fi
+for e in quarto.quarto ritwickdey.liveserver tomoki1207.pdf mechatroner.rainbow-csv ppbds.vscode-r-tutorials; do
+  if printf '%s\n' "$ext" | grep -q "^$e-"; then ok "extension $e"; else fail "extension $e is missing"; fi
+done
+
+# sess must be the one bundled in the installed vscode-R, or it prompts.
+want="$(in_cs "cat \$(find ~/.vscode-remote/extensions/${r_pin/@/-} -path '*/sess/DESCRIPTION' | head -1) | grep '^Config/vscode-R/source-revision'" || true)"
+have="$(in_cs "grep '^Config/vscode-R/source-revision' \$(Rscript -e 'cat(system.file(\"DESCRIPTION\", package = \"sess\"))')" || true)"
+if [ -n "$want" ] && [ "$want" = "$have" ]; then ok "sess matches the installed vscode-R"; else fail "sess mismatch: installed '$have', extension bundles '$want'"; fi
+
+# devcontainer.json was applied: settings, onCreateCommand, the image.
+if in_cs 'grep -q "r.plot.backend" ~/.vscode-remote/data/Machine/settings.json'; then ok "editor settings applied"; else fail "editor settings are not in the machine settings file"; fi
+if in_cs 'test -x ~/.local/bin/connect-repo'; then ok "onCreateCommand ran (connect-repo is installed)"; else fail "connect-repo is not installed"; fi
+on="$(in_cs 'git -C /workspaces/codespace-starter rev-parse --abbrev-ref HEAD' || true)"
+if [ "$on" = "$branch" ]; then ok "workspace is on $branch"; else fail "workspace is on '$on', not $branch"; fi
+if in_cs 'Rscript -e "library(tidyverse)" >/dev/null 2>&1'; then ok "R loads the tidyverse"; else fail "R cannot load the tidyverse"; fi
+
+if [ "$fails" -gt 0 ]; then echo; echo "$fails check(s) failed"; exit 1; fi
+echo; echo "CODESPACE CHECK PASSED"

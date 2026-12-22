@@ -5,7 +5,7 @@
 # throwaway HOME, or it edits your real ~/.bashrc:
 #   HOME=$(mktemp -d) bash .devcontainer/tests/launcher-tests.sh
 #
-# Out of scope: anything that needs a GitHub login (connect-repo's real work).
+# connect-repo's own steps are tested in connect-repo-tests.sh.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"   # .devcontainer

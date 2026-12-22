@@ -37,7 +37,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - run: shellcheck .devcontainer/setup.sh .devcontainer/welcome.sh .devcontainer/connect-repo.sh .devcontainer/tests/launcher-tests.sh .devcontainer/tests/tutorial-e2e/run.sh .devcontainer/tests/editor-e2e/run.sh .devcontainer/tests/codespace-check.sh
+      - run: shellcheck .devcontainer/setup.sh .devcontainer/welcome.sh .devcontainer/connect-repo.sh .devcontainer/tests/launcher-tests.sh .devcontainer/tests/tutorial-e2e/run.sh .devcontainer/tests/editor-e2e/run.sh .devcontainer/tests/codespace-check.sh .devcontainer/tests/connect-repo-tests.sh
 
   test:
     needs: pin
@@ -54,3 +54,6 @@ jobs:
           # `git log` is refused as dubious ownership.
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           bash .devcontainer/tests/launcher-tests.sh
+
+      - name: Run connect-repo tests
+        run: bash .devcontainer/tests/connect-repo-tests.sh

@@ -5,6 +5,7 @@ import sys
 
 
 def strip_jsonc(text):
+    """Drop comments and trailing commas, leaving string contents alone."""
     out, i, n, in_str = [], 0, len(text), False
     while i < n:
         c = text[i]
@@ -23,13 +24,18 @@ def strip_jsonc(text):
         elif text.startswith("/*", i):
             i = text.index("*/", i) + 2
             continue
+        elif c in "}]":
+            # A comma before this bracket, with only whitespace between, is trailing.
+            k = len(out) - 1
+            while k >= 0 and out[k].isspace():
+                k -= 1
+            if k >= 0 and out[k] == ",":
+                del out[k]
+            out.append(c)
         else:
             out.append(c)
         i += 1
-    s = "".join(out)
-    # Trailing commas.
-    import re
-    return re.sub(r",(\s*[}\]])", r"\1", s)
+    return "".join(out)
 
 
 src, dst = sys.argv[1], sys.argv[2]

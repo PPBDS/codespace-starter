@@ -147,9 +147,8 @@ gh repo clone owner/some-assignment              # someone else's (need access)
 
 Either way you end up with the repo at `/workspaces/<name>`.
 
-**5. Small conveniences.** The script also copies `AGENTS.md` into the repo
-(the AI guidance — see above), switches the Explorer to your repo, and drops
-your current terminal into it. Every step is
+**5. Small conveniences.** The script also switches the Explorer to your
+repo and drops your current terminal into it. Every step is
 skipped when it has already been done, and the script says so — so once you
 have your own dotfiles repo and a `GH_TOKEN` secret, it does nothing but
 create the repo. Everything it writes outside your repo lives in one folder,
@@ -176,8 +175,7 @@ git commit -m "describe what you changed"
 git push
 ```
 
-What you'd give up by going manual: the Explorer switch, the `AGENTS.md`
-copy, and the ready-banner bookkeeping — all conveniences, none essential. Run `connect-repo --help` to
+What you'd give up by going manual: the Explorer switch and the ready-banner bookkeeping — all conveniences, none essential. Run `connect-repo --help` to
 see the same story told by the script itself.
 
 ## What's in your workshop (and when to use what)
@@ -209,9 +207,5 @@ interactive pieces run in the browser, so you never need a server.
 - **AI assistants in the terminal** — `claude`, `codex`, `agy`, `grok`,
   `aider`. Sign in (or set an API key) and ask for coding help. (They're
   terminal tools by design — they work on every device, even a tablet.)
-- **AGENTS.md** — `connect-repo` puts this file in your repo (skip it with
-  `connect-repo --no-agents <name>`). It tells AI assistants — including
-  GitHub Copilot — how to work with you in this course: short, narrated
-  steps and brief answers, so you can follow what's happening.
 - **`connect-repo.sh`** — create or connect to your work repo (run `--help` to
   see exactly what it does).

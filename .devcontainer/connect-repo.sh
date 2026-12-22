@@ -3,10 +3,7 @@
 # Create your own work repo, or connect to one that exists, from a Codespace
 # launched on codespace-starter.
 #
-#   Usage:  connect-repo [--no-agents] <repo-name>
-#
-# The new repo gets a copy of AGENTS.md (how AI assistants should work with
-# students in this course) unless --no-agents is given.
+#   Usage:  connect-repo <repo-name>
 #
 # This is a transcript of the commands a student learns to run by hand, each
 # behind an "already done?" check. Three routes must end in the same state:
@@ -18,23 +15,9 @@
 #
 set -euo pipefail
 
-# Resolve this script's directory before anything changes directory: it is
-# usually run by a relative path.
-script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-
 state_dir="$HOME/.config/codespace-starter"
 bashrc_d="$state_dir/bashrc.d"
 marker="$state_dir/student-repo"
-
-no_agents=false
-positional=()
-for arg in "$@"; do
-  case "$arg" in
-    --no-agents) no_agents=true ;;
-    *)           positional+=("$arg") ;;
-  esac
-done
-set -- ${positional+"${positional[@]}"}
 
 # --help explains the commands without running anything.
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
@@ -82,12 +65,6 @@ dotfiles repo and a GH_TOKEN secret of your own.
          gh repo clone owner/<name>    # an org / another user (needs read access)
      Either way you end up with the repo at /workspaces/<name>.
 
-  5. ADD AI-ASSISTANT GUIDANCE (default; skip with --no-agents)
-     Copies AGENTS.md into your new repo. It tells AI assistants (GitHub
-     Copilot, Antigravity, and friends) how to work with you in this course:
-     short, narrated steps and brief answers. Pass --no-agents if you'd
-     rather work without it.
-
 After that, you work in /workspaces/<name> and save with the normal git cycle:
          git add -A
          git commit -m "describe what you changed"
@@ -100,14 +77,14 @@ outside your repo is in ~/.config/codespace-starter (and ~/.git-credentials
 when step 3 runs); `ls ~/.config/codespace-starter/bashrc.d` shows the shell
 snippets it added.
 
-  Usage:  connect-repo [--no-agents] <repo-name>
+  Usage:  connect-repo <repo-name>
 HELP
   exit 0
 fi
 
 repo="${1:-}"
 if [[ -z "$repo" ]]; then
-  echo "Usage: connect-repo [--no-agents] <repo-name>" >&2
+  echo "Usage: connect-repo <repo-name>" >&2
   echo "       connect-repo owner/<repo-name>  (connect to an org/other repo)" >&2
   echo "       connect-repo --help   (explains the git commands it runs)" >&2
   exit 2
@@ -116,7 +93,7 @@ fi
 # "owner/name" clones that repo into a folder called "name".
 remote="$repo"          # <name>  OR  owner/<name>
 dir="${repo##*/}"       # basename only
-if [[ -z "$dir" || "$dir" == "." || "$dir" == ".." ]]; then
+if [[ -z "$dir" || "$dir" == "." || "$dir" == ".." || "$repo" == -* ]]; then
   echo "Invalid repo name: '$repo'" >&2
   exit 2
 fi
@@ -213,18 +190,6 @@ else
   run "gh repo create $remote --public --clone"
   gh repo create "$remote" --public --clone
 fi
-
-# 4b. Copy AGENTS.md into the repo, where AI tools look for it. Never
-#     overwrites one that is there. Edit the original in this folder.
-if ! $no_agents && [[ ! -e "/workspaces/$dir/AGENTS.md" ]]; then
-  if [[ -f "$script_dir/AGENTS.md" ]]; then
-    run "cp codespace-starter/.devcontainer/AGENTS.md /workspaces/$dir/   (how AI assistants work with you in this course; --no-agents skips)"
-    cp "$script_dir/AGENTS.md" "/workspaces/$dir/AGENTS.md"
-  fi
-fi
-
-# No .vscode/settings.json is copied: the Codespace's settings apply to every
-# folder opened in it.
 
 # 5. Record that the student has a repo, so the welcome banner stops.
 echo "$dir" > "$marker"

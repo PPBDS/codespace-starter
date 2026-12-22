@@ -60,7 +60,7 @@ code_server() { as_student "$srv/bin/code-server" --server-data-dir "$data" "$@"
 
 step "Workspace, as a Codespace lays it out"
 mkdir -p "$ws"
-cp -R "$repo/.devcontainer" "$repo/.vscode" "$ws/" 2>/dev/null || cp -R "$repo/.devcontainer" "$ws/"
+cp -R "$repo/.devcontainer" "$ws/"
 chown -R rstudio:rstudio /workspaces
 
 step "devcontainer.json: settings, extensions, onCreateCommand"

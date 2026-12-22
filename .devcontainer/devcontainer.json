@@ -127,13 +127,6 @@
 
       "settings": {
 
-        // Make Copilot Chat read AGENTS.md from the workspace root. Inert in
-        // this launcher (which deliberately has no AGENTS.md); it matters in
-        // the student's own repo, where connect-repo.sh places one by default
-        // (skippable via --no-agents). Set explicitly because some VS Code
-        // versions ship it off. Canonical file: .devcontainer/AGENTS.md.
-        "chat.useAgentsMdFile": true,
-
         // DELIBERATELY ABSENT: anything that blanks or unsets GITHUB_TOKEN
         // or GH_TOKEN in terminals. A raw Codespace here must look like a
         // raw Codespace anywhere (gh signed in as the built-in token), and

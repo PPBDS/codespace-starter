@@ -1,0 +1,16 @@
+# Tests for this launcher. The tests themselves are in PPBDS/devcontainers
+# (launcher-tests/), so this repo holds only what a Codespace needs. Does
+# nothing in a copy of this repo.
+name: tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  tests:
+    if: github.repository == 'PPBDS/codespace-starter'
+    uses: PPBDS/devcontainers/.github/workflows/launcher-tests.yml@main
+    secrets: inherit

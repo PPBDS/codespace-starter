@@ -25,7 +25,7 @@ cleanup() { if [ -n "$name" ]; then gh codespace delete -c "$name" --force >/dev
 trap cleanup EXIT
 
 # What the branch's devcontainer.json asks for.
-json="$(gh api "repos/$repo/contents/.devcontainer/devcontainer.json?ref=$branch" --jq .content | base64 -d)"
+json="$(gh api -X GET "repos/$repo/contents/.devcontainer/devcontainer.json" -f ref="$branch" --jq .content | base64 -d)"
 image="$(printf '%s' "$json" | grep -o 'ghcr\.io/ppbds/devcontainer:[0-9a-z][0-9a-z.-]*' | head -1)"
 r_pin="$(printf '%s' "$json" | grep -oE '"reditorsupport\.r@[0-9.]+"' | tr -d '"')"
 echo "branch $branch, image $image, $r_pin"

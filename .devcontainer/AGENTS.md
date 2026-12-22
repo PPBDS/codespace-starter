@@ -43,4 +43,3 @@ Your job is to help them **learn**, not to do the work for them. Default AI beha
 
 - The student's own repo is at `/workspaces/<their-repo-name>` — that is where work happens. `/workspaces/codespace-starter` is the launcher, not their project; if you find yourself editing files there, stop and check.
 - The R console is `arf` (launched by the R extension). Python is the venv at `/opt/venv` (the default `python`), with the usual data-science libraries.
-- The student workflow guide is at `/workspaces/codespace-starter/.devcontainer/STUDENT_WORKFLOW.md` — consult it for questions about creating repos, publishing to GitHub Pages, or the `connect-repo.sh` script, and point students to it rather than paraphrasing at length.

@@ -1,50 +1,18 @@
 {
   "name": "Preceptor's Primer",
 
-  // Distribution model (settled): students launch a Codespace directly ON
-  // PPBDS/codespace-starter and run connect-repo.sh to create or clone their
-  // own work repo — they do NOT "Use this template", fork, or use Classroom.
-  // Because they launch from THIS repo, they get its Codespaces prebuild
-  // (enabled in Settings → Codespaces), so first launches are fast. Their work
-  // repo is just data, opened as a folder inside the same Codespace; it needs
-  // no prebuild of its own.
+  // Students open a Codespace on this repo itself, not on a fork or a
+  // template copy, so they get its prebuild. Their own work lives in a
+  // second repo, opened as a folder in the same Codespace.
 
-  // The PPBDS image, pinned to an exact release. There is ONE image for the
-  // whole org (ghcr.io/ppbds/devcontainer); what it contains is documented
-  // in the PPBDS/devcontainers Dockerfile and README. Bumping is a
-  // deliberate edit to this line — never use `:latest` in student-facing
-  // config, since it would float silently with every push to
-  // PPBDS/devcontainers.
-  //
-  // WHEN BUMPING THIS PIN there is ONE other place: PPBDS/primer's
-  // .devcontainer pins this image too. The tutorial package repos do not:
-  // their "student-env-render" CI job reads the tag from THIS file at run
-  // time, so they always render every tutorial inside the image students
-  // actually run.
-  //
-  // Note for instructors: `gh` is preinstalled and authenticated against
-  // the Codespace's home repo via the built-in GITHUB_TOKEN. Pushing to
-  // OTHER repos (e.g., cloning a sibling package and pushing to it)
-  // requires a one-time `gh auth login` per Codespace — that's by design,
-  // not a bug. The built-in token is read-mostly outside the home repo.
+  // One image for everyone, pinned to an exact release, never `:latest`.
+  // Its contents are in the PPBDS/devcontainers Dockerfile. The tests and
+  // the banner read the tag from this line.
   "image": "ghcr.io/ppbds/devcontainer:1.4.3",
 
-  // Forward the R tutorial server's port SILENTLY. learnr2::run_tutorial()
-  // (which the R Tutorials extension calls) always serves on port 7446 and
-  // opens the tutorial in a new browser tab itself, via VS Code's BROWSER
-  // helper. Without this entry, VS Code ALSO auto-forwards the new port with
-  // its default "notify" behaviour: an "Open in Browser" pop-up whose button
-  // opens the server's root page, which redirects to the same tutorial, so a
-  // student who clicks it gets the tutorial twice in two tabs. "silent" keeps
-  // the forwarding (the tutorial needs it) and drops only the pop-up. Do NOT
-  // use "ignore": that stops forwarding and the tutorial won't load.
-  //
-  // Live Server (5500, and 5501+ when a window reload leaves the old
-  // extension host holding 5500 for its grace period) is silenced too: the
-  // image's xdg-open opens the clicked file in a new tab itself, so the
-  // "port is available" pop-up — whose button opens the port ROOT, a
-  // directory listing — would only produce a second, wrong tab. Forwarding
-  // itself must stay on: the tab is served through the forwarded address.
+  // Both servers open their own browser tab, so the "port is available"
+  // pop-up would only offer a second, wrong one. "silent" keeps the
+  // forwarding; "ignore" would stop it and nothing would load.
   "portsAttributes": {
     "7446": {
       "label": "R tutorials",
@@ -56,68 +24,22 @@
     }
   },
 
-  // NO postCreateCommand. All course packages ship at the versions the image
-  // baked; nothing is refreshed when a Codespace is created, which keeps
-  // creates fast and independent of GitHub.
-
-  // One-time per-Codespace setup (setup.sh): installs the `connect-repo`
-  // wrapper on PATH, and two shell snippets — the short beginner prompt and
-  // the hook that prints the "YOUR CODESPACE IS READY" banner (welcome.sh) in
-  // the terminal Codespaces opens on its own — in
-  // ~/.config/codespace-starter/bashrc.d, sourced by ONE block appended to
-  // ~/.bashrc. That directory is the only place any starter script writes
-  // in the student's home, so a student's own dotfiles can tell our lines
-  // from theirs. onCreateCommand runs at PREBUILD time (or at create when
-  // no prebuild is available), so all of it is in place before the first
-  // terminal exists.
-  //
-  // ONE terminal, by design: the banner prints from ~/.bashrc in the
-  // terminal Codespaces creates anyway. A postAttachCommand would open a
-  // SECOND terminal beside it. The banner shows ONE next action;
-  // STUDENT_WORKFLOW.md is taught in class, deliberately neither linked in
-  // the banner nor auto-opened.
-  // Absolute path via ${containerWorkspaceFolder} so it resolves regardless of
-  // the folder the student later opens. See setup.sh and welcome.sh.
+  // Runs once, when the prebuild is made: installs the `connect-repo`
+  // command, the short prompt and the banner. See setup.sh. Nothing is
+  // downloaded when a Codespace starts.
   "onCreateCommand": "bash ${containerWorkspaceFolder}/.devcontainer/setup.sh",
 
   "customizations": {
     "vscode": {
 
-      // Extensions students actually need. Every extension in this list is
-      // also baked into the image, so VS Code finds them installed and
-      // installs nothing at attach; the list stays so the pins are declared
-      // where VS Code reads them.
-      //
-      // DELIBERATELY ABSENT:
-      //  - AI assistant *extensions* (anthropic.claude-code, openai.chatgpt).
-      //    The AI tools ship as CLIs in the image (claude, codex, agy, grok,
-      //    aider). The in-editor panels are webviews that rendered broken in
-      //    the browser-based Codespaces client (tested 2026-06), and VS Code
-      //    Desktop does not exist for iPad or ChromeOS. The terminal renders
-      //    fine on every device.
-      //  - PPBDS.vscode-r-tutorials. We publish it to Open VSX, and this
-      //    list installs only from the Microsoft Marketplace. It is baked
-      //    into the image instead (RT_EXT_VERSION in the PPBDS/devcontainers
-      //    Dockerfile), so its Activity Bar icon exists from first paint.
-      //  - The Python extensions (ms-python.python, ms-toolsai.jupyter).
-      //    They add Activity Bar icons and walkthrough cards for tooling the
-      //    course does not teach interactively. `quarto render` of .qmd
-      //    files with Python chunks needs no editor extension. If they ever
-      //    return, restore python.defaultInterpreterPath and
-      //    python.terminal.activateEnvironment: false from git history (the
-      //    second kept the extension from corrupting the R Tutorial
-      //    terminal).
+      // All of these are already in the image, so nothing installs when the
+      // editor opens. The R Tutorials extension is in the image only: it is
+      // not on the Marketplace this list installs from.
       "extensions": [
-        // vscode-R, PINNED to the version the image bakes. Keep this in
-        // lockstep with VSCODE_R_VERSION in the PPBDS/devcontainers
-        // Dockerfile: the image bakes this exact .vsix AND the `sess` R
-        // package bundled inside it, which 3.x needs to attach to an R
-        // session (plots, workspace viewer). A different version here would
-        // install over the baked one and, if its bundled sess differs,
-        // prompt every student to install sess. An UNPINNED entry would
-        // auto-update every Codespace the day a new release hits the
-        // Marketplace. Every vscode-R move is an image release, checked in a
-        // fresh Codespace with plot(1:10) AND ?mean before the repin.
+        // Must be the version the image bakes (VSCODE_R_VERSION in its
+        // Dockerfile), or the editor reinstalls it and asks every student
+        // to install the R package `sess`. Without a version it would
+        // update itself.
         "reditorsupport.r@3.6.0",
         "quarto.quarto",
         "ritwickdey.LiveServer",
@@ -127,141 +49,77 @@
 
       "settings": {
 
-        // Make Copilot Chat read AGENTS.md from the workspace root. Inert in
-        // this launcher (which deliberately has no AGENTS.md); it matters in
-        // the student's own repo, where connect-repo.sh places one by default
-        // (skippable via --no-agents). Set explicitly because some VS Code
-        // versions ship it off. Canonical file: .devcontainer/AGENTS.md.
+        // Copilot Chat reads an AGENTS.md at the top of the open folder.
         "chat.useAgentsMdFile": true,
 
-        // DELIBERATELY ABSENT: anything that blanks or unsets GITHUB_TOKEN
-        // or GH_TOKEN in terminals. A raw Codespace here must look like a
-        // raw Codespace anywhere (gh signed in as the built-in token), and
-        // GH_TOKEN is where the Dotfiles tutorial has students store their
-        // own token. launcher-tests.sh guards both.
-
-        // Use arf (Rust-based R console) instead of the default R terminal.
-        // Point at the stable /usr/local/bin/arf symlink the image provides
-        // for exactly this purpose, NOT the real /home/rstudio/.cargo/bin/arf
-        // path — that way a change to the image's default user only touches
-        // the Dockerfile, not this consumer setting.
+        // R terminals run arf. The path is a link the image provides.
         "r.consolePath": "/usr/local/bin/arf",
 
-        // Required for arf-style consoles to handle pasted code correctly.
+        // arf needs this to take pasted code correctly.
         "r.bracketedPaste": true,
 
-        // Render plots inside VS Code via the httpgd graphics device instead
-        // of opening an external window (which doesn't work in Codespaces).
-        // "auto" would prefer jgd when installed, so name httpgd explicitly —
-        // it is what the image bakes and what every tutorial was written
-        // against.
+        // Plots open in a VS Code tab. Named, because the default "auto"
+        // may choose another device.
         "r.plot.backend": "httpgd",
 
-        // Close VS Code's Welcome tab once the window has started, so the
-        // editor area is empty and the terminal with the banner is what
-        // students see. Our own R Tutorials extension (baked) does the
-        // closing when this is on.
+        // The R Tutorials extension closes VS Code's Welcome tab at start.
+        // No VS Code setting does that here.
         "rTutorials.closeWelcomeOnStartup": true,
 
-        // Word boundaries for R: treat `.` and `_` as parts of a name, so a
-        // double-click on `my_data.frame` selects the whole thing.
+        // Double-clicking `my_data.frame` selects all of it.
         "[r]": {
           "editor.wordSeparators": "`~!@#%$^&*()-=+[{]}\\|;:'\",<>/?"
         },
 
-        // Live Server opens its tab through the image's xdg-open, which
-        // builds the Codespaces forwarded address of the clicked file and
-        // hands it to VS Code's browser helper. Name it EXPLICITLY: with no
-        // custom browser set, Live Server's default launch never reaches
-        // xdg-open and no tab opens at all (verified in a live Codespace,
-        // 2026-10-24). The path is the image's stub, not a browser; do not
-        // point this at a browser name.
+        // "Go Live" opens its tab through the image's xdg-open, which
+        // knows the Codespace's forwarded address. Without this no tab
+        // opens.
         "liveServer.settings.AdvanceCustomBrowserCmdLine": "/usr/local/bin/xdg-open",
 
-        // Live Server: no "Server is Started at port : 5500" info box on every
-        // Go Live (the tab opening is the feedback). Its "Don't show again"
-        // button sets exactly this key.
+        // No "Server is started" box on every Go Live.
         "liveServer.settings.donotShowInfoMsg": true,
 
-        // Make the "Run Source" button (the ▷ in the editor title bar) and its
-        // Ctrl/Cmd+Shift+S shortcut run source(FILE, echo = TRUE) instead of a
-        // silent source, so students see each line echo as it executes — not
-        // just the final output.
+        // The Run Source button echoes each line as it runs.
         "r.source.echo": true,
 
-        // DELIBERATELY ABSENT: terminal.integrated.environmentChangesRelaunch
-        // and …hideOnStartup. With the banner printed from ~/.bashrc a
-        // terminal relaunch just reprints it (welcome.sh delays its "shown"
-        // marker for exactly this), so relaunch stays at its default.
-        //
-        // The "⚠ extensions want to relaunch the terminal" icon on the FIRST
-        // terminal is ACCEPTED — there is no knob. The only setting that
-        // ever hid it, terminal.integrated.environmentChangesIndicator, was
-        // removed from VS Code on 2025-10-08 (microsoft/vscode 0d826f5). Do
-        // not try again.
-
-        // No "Type copilot to use Copilot CLI. Don't show this again" ghost
-        // text in an empty terminal. That is VS Code's terminal initial
-        // hint; "Don't show this again" sets exactly this key.
+        // No "Type copilot to use Copilot CLI" hint in an empty terminal.
         "terminal.integrated.initialHint": false,
 
-        // DELIBERATELY ABSENT: workbench.startupEditor and anything about
-        // Workspace Trust. The Welcome tab is closed by the R Tutorials
-        // extension instead (rTutorials.closeWelcomeOnStartup above). Every
-        // security.workspace.trust.* setting is application-scoped, read
-        // only from the browser-side user settings, so nothing here, in the
-        // image, or in a script can stop the "Do you trust the authors?"
-        // modal. Students click "Trust Folder & Continue", twice: at start
-        // and again after connect-repo's Open Folder.
-
-        // Auto-stage all changes on commit so students don't get a confusing
-        // dialog asking whether to stage files.
+        // Commit stages every change, so no "nothing staged" dialog.
         "git.enableSmartCommit": true,
 
-        // Don't prompt "are you sure?" before push/pull.
+        // No "are you sure?" before push and pull.
         "git.confirmSync": false,
 
-        // Don't inject VS Code's git-askpass into terminals (GIT_ASKPASS and
-        // friends). Terminal git must authenticate here the way it does on
-        // any machine: through the student's own setup, which is either the
-        // credential store connect-repo writes or gh with their GH_TOKEN.
-        // The Source Control panel's own auth is a separate setting
-        // (github.gitAuthentication) and is untouched. Verify after any
-        // change: `connect-repo` end to end, then a terminal `git push`.
+        // Terminal git signs in the way it does on any machine: through
+        // the student's own credentials, not VS Code's helper. Check
+        // connect-repo and a terminal `git push` after changing this.
         "git.terminalAuthentication": false,
 
-        // Fetch from the remote in the background. ONLY `true` suppresses the
-        // "Would you like Code to periodically run git fetch?" popup: the Git
-        // extension treats `false` and unset identically and asks again in
-        // every fresh Codespace. Do NOT set this back to false expecting the
-        // popup to stop.
+        // Only `true` stops the "periodically run git fetch?" pop-up;
+        // `false` asks again in every new Codespace.
         "git.autofetch": true,
 
-        // Auto-save files after a short delay. Prevents the #1 beginner
-        // problem: "my code isn't working" because the file wasn't saved.
+        // An unsaved file is the usual reason "my code isn't working".
         "files.autoSave": "afterDelay",
 
-        // Stop VS Code from suggesting random extensions students don't need.
+        // No extension suggestions.
         "extensions.ignoreRecommendations": true,
 
-        // Prevent the "open repository in parent folder?" prompt that
-        // confuses students who don't understand nested git repos.
+        // No "open repository in parent folder?" prompt.
         "git.openRepositoryInParentFolders": "never",
 
-        // Prevent extensions from opening walkthrough tabs on first install.
+        // Extensions do not open walkthrough tabs.
         "workbench.welcomePage.walkthroughs.openOnInstall": false,
 
-        // Wrap long lines so students don't think code disappeared
-        // off the right edge of the screen.
+        // Long lines wrap.
         "editor.wordWrap": "on",
 
-        // Disable the minimap — beginners don't use it and it wastes
-        // screen space, especially on Chromebooks and small laptops.
+        // No minimap: it takes room on small screens.
         "editor.minimap.enabled": false,
 
-        // Prevent VS Code from opening files in "preview" mode (italic
-        // tab title) which silently replaces the tab when another file
-        // is clicked. Beginners think their file vanished.
+        // A clicked file gets its own tab, not a preview tab that the next
+        // click replaces.
         "workbench.editor.enablePreview": false
       }
     }

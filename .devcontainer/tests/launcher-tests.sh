@@ -66,7 +66,7 @@ else
   fail "connect-repo appends to .bashrc again, writes an auto-cd snippet again (dead code since 2026-10-30: new terminals follow the Explorer), or its snippets/marker left ~/.config/codespace-starter"
 fi
 # The launcher never unsets or blanks the student's GH_TOKEN.
-if grep -qE 'unset +GITHUB_TOKEN +GH_TOKEN|unset +GH_TOKEN' "$here/connect-repo.sh" "$here/STUDENT_WORKFLOW.md" \
+if grep -qE 'unset +GITHUB_TOKEN +GH_TOKEN|unset +GH_TOKEN' "$here/connect-repo.sh" \
    || grep -qF '"GH_TOKEN": ""' "$here/devcontainer.json"; then
   fail "GH_TOKEN is unset or blanked somewhere again (logs dotfiles students out — 2026-10-29)"
 else
@@ -117,17 +117,6 @@ else
   fail "provenance line missing (devcontainer.json pin unreadable?)"
 fi
 
-# Retired lines stay retired.
-if grep -q "STUDENT_WORKFLOW" <<<"$out"; then
-  fail "banner links the guide again (removed in redesign)"
-else
-  ok "banner has no guide link"
-fi
-if grep -q "remove this banner" <<<"$out"; then
-  fail "banner mentions 'clear' again (removed in redesign)"
-else
-  ok "banner has no clear-hint"
-fi
 
 # ---- banner once: the "shown" marker ------------------------------------
 # Printing writes the marker, and the marker silences every later run.

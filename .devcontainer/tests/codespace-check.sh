@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Real-Codespace check: create a Codespace from a branch of this repo, look
 # inside it over SSH, and delete it. It covers what only the Codespaces
-# service does: applying devcontainer.json, installing the listed extensions,
-# and running onCreateCommand. The editor window is editor-e2e's job.
+# service does: starting from the branch, installing the listed extensions,
+# and running onCreateCommand. The editor window and the editor settings
+# are editor-e2e's job.
 #
 #   bash .devcontainer/tests/codespace-check.sh [branch]     (default: main)
 #
 # Needs `gh` signed in with the `codespace` scope, and an image with an SSH
-# server (1.4.1 or later). A branch without a prebuild takes about 25
-# minutes to start. Usage is billed to whoever runs it.
+# server (1.4.1 or later). A branch without a prebuild took between 6 and
+# 26 minutes to start in three tries. Usage is billed to whoever runs it.
 set -euo pipefail
 
 repo="${CODESPACE_CHECK_REPO:-PPBDS/codespace-starter}"
@@ -56,17 +57,26 @@ for e in quarto.quarto ritwickdey.liveserver tomoki1207.pdf mechatroner.rainbow-
   if printf '%s\n' "$ext" | grep -q "^$e-"; then ok "extension $e"; else fail "extension $e is missing"; fi
 done
 
-# sess must be the one bundled in the installed vscode-R, or it prompts.
-want="$(in_cs "cat \$(find ~/.vscode-remote/extensions/${r_pin/@/-} -path '*/sess/DESCRIPTION' | head -1) | grep '^Config/vscode-R/source-revision'" || true)"
-have="$(in_cs "grep '^Config/vscode-R/source-revision' \$(Rscript -e 'cat(system.file(\"DESCRIPTION\", package = \"sess\"))')" || true)"
-if [ -n "$want" ] && [ "$want" = "$have" ]; then ok "sess matches the installed vscode-R"; else fail "sess mismatch: installed '$have', extension bundles '$want'"; fi
+# Everything else in one remote script, which prints key=value lines.
+facts="$(gh codespace ssh -c "$name" -- bash -s 2>/dev/null <<REMOTE || true
+ext=~/.vscode-remote/extensions/${r_pin/@/-}
+echo "bundled=\$(grep -h '^Config/vscode-R/source-revision' \$(find "\$ext" -path '*/sess/DESCRIPTION' | head -1) | cut -d' ' -f2)"
+echo "sess=\$(Rscript -e 'cat(read.dcf(system.file("DESCRIPTION", package = "sess"), "Config/vscode-R/source-revision"))' 2>/dev/null)"
+echo "connect=\$(test -x ~/.local/bin/connect-repo && echo yes)"
+echo "branch=\$(git -C /workspaces/codespace-starter rev-parse --abbrev-ref HEAD)"
+echo "tidyverse=\$(Rscript -e 'suppressMessages(library(tidyverse)); cat("yes")' 2>/dev/null)"
+REMOTE
+)"
+fact() { printf '%s\n' "$facts" | sed -n "s/^$1=//p" | head -1; }
+printf '%s\n' "$facts" | sed 's/^/    /'
 
-# devcontainer.json was applied: settings, onCreateCommand, the image.
-if in_cs 'grep -q "r.plot.backend" ~/.vscode-remote/data/Machine/settings.json'; then ok "editor settings applied"; else fail "editor settings are not in the machine settings file"; fi
-if in_cs 'test -x ~/.local/bin/connect-repo'; then ok "onCreateCommand ran (connect-repo is installed)"; else fail "connect-repo is not installed"; fi
-on="$(in_cs 'git -C /workspaces/codespace-starter rev-parse --abbrev-ref HEAD' || true)"
-if [ "$on" = "$branch" ]; then ok "workspace is on $branch"; else fail "workspace is on '$on', not $branch"; fi
-if in_cs 'Rscript -e "library(tidyverse)" >/dev/null 2>&1'; then ok "R loads the tidyverse"; else fail "R cannot load the tidyverse"; fi
+# sess must be the one bundled in the installed vscode-R, or it prompts.
+if [ -n "$(fact bundled)" ] && [ "$(fact bundled)" = "$(fact sess)" ]; then ok "sess matches the installed vscode-R"; else fail "sess mismatch: installed '$(fact sess)', extension bundles '$(fact bundled)'"; fi
+# devcontainer.json was applied. (Its editor settings are written only when
+# an editor connects, so they are not checked here; editor-e2e covers them.)
+if [ "$(fact connect)" = yes ]; then ok "onCreateCommand ran (connect-repo is installed)"; else fail "connect-repo is not installed"; fi
+if [ "$(fact branch)" = "$branch" ]; then ok "workspace is on $branch"; else fail "workspace is on '$(fact branch)', not $branch"; fi
+if [ "$(fact tidyverse)" = yes ]; then ok "R loads the tidyverse"; else fail "R cannot load the tidyverse"; fi
 
 if [ "$fails" -gt 0 ]; then echo; echo "$fails check(s) failed"; exit 1; fi
 echo; echo "CODESPACE CHECK PASSED"

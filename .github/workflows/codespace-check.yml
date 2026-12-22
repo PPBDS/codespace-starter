@@ -3,7 +3,7 @@
 #
 # Run by hand (Actions tab, or `gh workflow run codespace-check.yml -f
 # branch=<branch>`), because each run creates a billed Codespace and a
-# branch without a prebuild takes about 25 minutes to start.
+# branch without a prebuild can take 25 minutes to start.
 #
 # Needs a repository secret CODESPACES_TOKEN: a personal access token with
 # the `codespace` and `repo` scopes. The workflow's own token cannot create

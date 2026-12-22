@@ -209,6 +209,16 @@ def run(page):
         ok(f"?mean opened the help viewer: {help_tab!r}")
     else:
         fail(f"?mean opened no help viewer; tabs: {tabs(page)}")
+
+    type_in_terminal(page, "View(mtcars)")
+    data_tab = wait_for_tab(page, r"mtcars", 60)
+    shot(page, "4b-data-viewer")
+    print("R terminal:\n" + terminal_text(page))
+    if data_tab:
+        ok(f"View(mtcars) opened the data viewer: {data_tab!r}")
+    else:
+        fail(f"View(mtcars) opened no data viewer; tabs: {tabs(page)}")
+    seen.extend(notifications(page))
     bar = status_bar(page)
 
     # Open the notification centre so dismissed toasts are counted too.

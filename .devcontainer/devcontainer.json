@@ -27,7 +27,7 @@
   // OTHER repos (e.g., cloning a sibling package and pushing to it)
   // requires a one-time `gh auth login` per Codespace — that's by design,
   // not a bug. The built-in token is read-mostly outside the home repo.
-  "image": "ghcr.io/ppbds/devcontainer:1.4.1",
+  "image": "ghcr.io/ppbds/devcontainer:sha-83b19ef",
 
   // Forward the R tutorial server's port SILENTLY. learnr2::run_tutorial()
   // (which the R Tutorials extension calls) always serves on port 7446 and
@@ -118,7 +118,7 @@
         // auto-update every Codespace the day a new release hits the
         // Marketplace. Every vscode-R move is an image release, checked in a
         // fresh Codespace with plot(1:10) AND ?mean before the repin.
-        "reditorsupport.r@3.2.2",
+        "reditorsupport.r@3.6.0",
         "quarto.quarto",
         "ritwickdey.LiveServer",
         "tomoki1207.pdf",

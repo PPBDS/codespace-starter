@@ -36,7 +36,7 @@ fi
 
 # One line above the banner, for instructors: the image this Codespace runs
 # and the date of the starter's last commit. Left out if either read fails.
-img="$(grep -o 'ghcr\.io/ppbds/devcontainer:[0-9][0-9.]*' "$here/devcontainer.json" 2>/dev/null | head -1)"
+img="$(grep -o 'ghcr\.io/ppbds/devcontainer:[0-9a-z][0-9a-z.-]*' "$here/devcontainer.json" 2>/dev/null | head -1)"
 upd="$(git -C "$here/.." log -1 --format='%cd' --date=format:'%Y-%m-%d' 2>/dev/null)"
 if [[ -n "$img" ]]; then
   printf '\n   %s%s\n' "$img" "${upd:+ · setup updated ${upd}}"

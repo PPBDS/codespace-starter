@@ -12,5 +12,7 @@ on:
 jobs:
   tests:
     if: github.repository == 'PPBDS/codespace-starter'
-    uses: PPBDS/devcontainers/.github/workflows/launcher-tests.yml@main
+    uses: PPBDS/devcontainers/.github/workflows/launcher-tests.yml@prune-retired-guards
+    with:
+      tests_ref: prune-retired-guards
     secrets: inherit

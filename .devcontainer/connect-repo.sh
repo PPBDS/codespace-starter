@@ -3,7 +3,12 @@
 # Create your own work repo, or connect to one that exists, from a Codespace
 # launched on codespace-starter.
 #
-#   Usage:  connect-repo <repo-name>
+#   Usage:  connect-repo [--clean] <repo-name>
+#
+# A repo this script creates gets an AGENTS.md, a copy of student-AGENTS.md
+# in this folder: a few lines telling AI tools how to work with a beginner.
+# --clean (or -c) leaves it out. A repo that already exists is never given
+# one.
 #
 # This is a transcript of the commands a student learns to run by hand, each
 # behind an "already done?" check. Three routes must end in the same state:
@@ -15,12 +20,35 @@
 #
 set -euo pipefail
 
+# Found before anything runs `cd`: the script may be run by a relative path.
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 state_dir="$HOME/.config/codespace-starter"
 bashrc_d="$state_dir/bashrc.d"
 marker="$state_dir/student-repo"
 
+usage() {
+  echo "Usage: connect-repo [--clean] <repo-name>" >&2
+  echo "       connect-repo owner/<repo-name>  (connect to an org/other repo)" >&2
+  echo "       connect-repo --clean <repo-name>  (a new repo without AGENTS.md; -c for short)" >&2
+  echo "       connect-repo --help   (explains the git commands it runs)" >&2
+}
+
+# Options may come before or after the repo name.
+clean=false
+help=false
+names=()
+for arg in "$@"; do
+  case "$arg" in
+    -c|--clean) clean=true ;;
+    -h|--help)  help=true ;;
+    -*)         echo "Unknown option: $arg" >&2; usage; exit 2 ;;
+    *)          names+=("$arg") ;;
+  esac
+done
+
 # --help explains the commands without running anything.
-if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+if $help; then
   cat <<'HELP'
 connect-repo — create or connect to your GitHub work repo
 
@@ -67,6 +95,14 @@ dotfiles repo and a GH_TOKEN secret of your own.
          gh repo clone owner/<name>    # an org / another user (needs read access)
      Either way you end up with the repo at /workspaces/<name>.
 
+  5. GIVE A NEW REPO AN AGENTS.md (skip with --clean, or -c)
+         cp /workspaces/codespace-starter/.devcontainer/student-AGENTS.md /workspaces/<name>/AGENTS.md
+     AI tools read a file with this name before they do anything. Ours is a
+     few lines telling them how to work with you: use R and Quarto, show the
+     commands they run, do only what you ask. It is yours to edit or delete,
+     and it goes to GitHub with your first commit. Only a repo this script
+     creates gets one; a repo that already exists is left as it is.
+
 After that, you work in /workspaces/<name> and save with the normal git cycle:
          git add -A
          git commit -m "describe what you changed"
@@ -79,23 +115,21 @@ outside your repo is in ~/.config/codespace-starter (and ~/.git-credentials
 when step 3 runs); `ls ~/.config/codespace-starter/bashrc.d` shows the shell
 snippets it added.
 
-  Usage:  connect-repo <repo-name>
+  Usage:  connect-repo [--clean] <repo-name>
 HELP
   exit 0
 fi
 
-repo="${1:-}"
-if [[ -z "$repo" ]]; then
-  echo "Usage: connect-repo <repo-name>" >&2
-  echo "       connect-repo owner/<repo-name>  (connect to an org/other repo)" >&2
-  echo "       connect-repo --help   (explains the git commands it runs)" >&2
+if [[ "${#names[@]}" -ne 1 || -z "${names[0]}" ]]; then
+  usage
   exit 2
 fi
+repo="${names[0]}"
 
 # "owner/name" clones that repo into a folder called "name".
 remote="$repo"          # <name>  OR  owner/<name>
 dir="${repo##*/}"       # basename only
-if [[ -z "$dir" || "$dir" == "." || "$dir" == ".." || "$repo" == -* ]]; then
+if [[ -z "$dir" || "$dir" == "." || "$dir" == ".." ]]; then
   echo "Invalid repo name: '$repo'" >&2
   exit 2
 fi
@@ -178,6 +212,7 @@ else
 fi
 
 # 4. Create the repo, or clone it if it exists.
+created=false
 cd /workspaces
 if [[ -d "$dir/.git" ]]; then
   skip "gh repo create/clone — /workspaces/$dir is already here"
@@ -191,6 +226,22 @@ elif [[ "$repo" == */* ]]; then
 else
   run "gh repo create $remote --public --clone"
   gh repo create "$remote" --public --clone
+  created=true
+fi
+
+# 4b. A repo created just now gets AGENTS.md, uncommitted: it goes in with
+#     the student's first commit. A failed copy must not stop the rest.
+if $created; then
+  agents="/workspaces/$dir/AGENTS.md"
+  if $clean; then
+    skip "AGENTS.md — you asked for a repo without it (--clean)"
+  elif [[ ! -e "$agents" ]]; then
+    if cp "$script_dir/student-AGENTS.md" "$agents" 2>/dev/null; then
+      run "cp codespace-starter/.devcontainer/student-AGENTS.md $dir/AGENTS.md   (added AGENTS.md: it tells AI tools how to work with you; --clean skips it)"
+    else
+      echo "⚠ Could not add AGENTS.md to /workspaces/$dir. Everything else is set up." >&2
+    fi
+  fi
 fi
 
 # 5. Record that the student has a repo, so the welcome banner stops.

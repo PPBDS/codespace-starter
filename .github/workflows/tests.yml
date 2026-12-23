@@ -12,7 +12,5 @@ on:
 jobs:
   tests:
     if: github.repository == 'PPBDS/codespace-starter'
-    uses: PPBDS/devcontainers/.github/workflows/launcher-tests.yml@student-agents-tests
-    with:
-      tests_ref: student-agents-tests
+    uses: PPBDS/devcontainers/.github/workflows/launcher-tests.yml@main
     secrets: inherit

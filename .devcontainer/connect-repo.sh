@@ -39,9 +39,11 @@ dotfiles repo and a GH_TOKEN secret of your own.
      secret: `gh` prefers that to the built-in token anyway.)
 
   2. SIGN IN TO GITHUB AS YOURSELF (once per Codespace)
-         gh auth login --hostname github.com --git-protocol https --web --clipboard=false
-     Opens a browser sign-in. Click Authorize, then come back. (Skipped when
-     `gh auth status` already says you are signed in.)
+         gh auth login --hostname github.com --git-protocol https --web --clipboard=false --no-expiring
+     Opens a browser sign-in. Click Authorize, then come back. --no-expiring
+     asks for a token that stays valid: step 3 saves it in a file, which gh
+     could not keep fresh. (Skipped when `gh auth status` already says you
+     are signed in.)
 
   3. MAKE `git push` AUTHENTICATE AS YOU
          git config --global credential.helper store
@@ -141,10 +143,10 @@ if gh auth status >/dev/null 2>&1; then
     skip "gh auth login — already signed in as you earlier in this Codespace"
   fi
 else
-  run "gh auth login --hostname github.com --git-protocol https --web --clipboard=false"
+  run "gh auth login --hostname github.com --git-protocol https --web --clipboard=false --no-expiring"
   echo "   Authorize in the browser/code prompt, then come back here."
   # NODE_NO_WARNINGS hides a deprecation warning from the browser opener.
-  NODE_NO_WARNINGS=1 gh auth login --hostname github.com --git-protocol https --web --clipboard=false
+  NODE_NO_WARNINGS=1 gh auth login --hostname github.com --git-protocol https --web --clipboard=false --no-expiring
 fi
 
 # 3b. Make `git push` authenticate as the student from the Source Control

@@ -100,6 +100,11 @@
         // An unsaved file is the usual reason "my code isn't working".
         "files.autoSave": "afterDelay",
 
+        // The Explorer hides .github, as VS Code already hides .git.
+        "files.exclude": {
+          "**/.github": true
+        },
+
         // No extension suggestions.
         "extensions.ignoreRecommendations": true,
 

@@ -8,7 +8,7 @@
   // One image for everyone, pinned to an exact release, never `:latest`.
   // Its contents are in the PPBDS/devcontainers Dockerfile. The tests and
   // the banner read the tag from this line.
-  "image": "ghcr.io/ppbds/devcontainer:1.4.7",
+  "image": "ghcr.io/ppbds/devcontainer:1.4.8",
 
   // Both servers open their own browser tab, so the "port is available"
   // pop-up would only offer a second, wrong one. "silent" keeps the
@@ -40,7 +40,7 @@
         // Dockerfile), or the editor reinstalls it and asks every student
         // to install the R package `sess`. Without a version it would
         // update itself.
-        "reditorsupport.r@3.6.0",
+        "reditorsupport.r@3.8.0",
         "quarto.quarto",
         "ritwickdey.LiveServer",
         "tomoki1207.pdf",

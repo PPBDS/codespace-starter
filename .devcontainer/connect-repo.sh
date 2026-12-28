@@ -145,6 +145,7 @@ skip() { printf '→ skipped: %s\n' "$1"; }
 #    own secret.
 if [[ -z "${GH_TOKEN:-}" ]]; then
   run "unset GITHUB_TOKEN   (the built-in token acts as the Codespace, not as you; also in every new terminal)"
+  unset GITHUB_TOKEN
 else
   skip "unset GITHUB_TOKEN — your GH_TOKEN secret already takes precedence"
 fi

@@ -10,8 +10,8 @@
 #   bashrc.d/20-banner.sh   the hook that runs welcome.sh
 #   (connect-repo adds 30-github-token.sh and the student-repo marker;
 #   welcome.sh adds banner-shown)
-# plus one block in ~/.bashrc that sources bashrc.d/*.sh, and the
-# `connect-repo` command in ~/.local/bin.
+# plus one block in ~/.bashrc that sources bashrc.d/*.sh, the `connect-repo`
+# command in ~/.local/bin, and Antigravity's settings file.
 #
 # No `-e`: each step is best-effort and safe to re-run, and a failure in one
 # must not stop the others.
@@ -66,4 +66,14 @@ for __f in "$HOME"/.config/codespace-starter/bashrc.d/*.sh; do
 done
 unset __f
 BASHRC
+fi
+
+# 5. Antigravity (`agy`) acts without asking permission for each step: a
+#    Codespace is disposable, and the prompts slow beginners down. Written
+#    only if there is no settings file, so a student's own is never replaced;
+#    agy adds its sign-in details to this file later and keeps this line.
+agy_settings="$HOME/.gemini/antigravity-cli/settings.json"
+if [[ ! -e "$agy_settings" ]]; then
+  mkdir -p "$(dirname "$agy_settings")"
+  printf '{\n  "toolPermission": "always-proceed"\n}\n' > "$agy_settings"
 fi

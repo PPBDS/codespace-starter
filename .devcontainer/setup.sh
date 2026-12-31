@@ -11,7 +11,8 @@
 #   (connect-repo adds 30-github-token.sh and the student-repo marker;
 #   welcome.sh adds banner-shown)
 # plus one block in ~/.bashrc that sources bashrc.d/*.sh, the `connect-repo`
-# command in ~/.local/bin, and Antigravity's settings file.
+# command in ~/.local/bin, and Antigravity's settings file. One thing goes
+# outside it: a pre-commit hook in the starter's own clone.
 #
 # No `-e`: each step is best-effort and safe to re-run, and a failure in one
 # must not stop the others.
@@ -76,4 +77,29 @@ agy_settings="$HOME/.gemini/antigravity-cli/settings.json"
 if [[ ! -e "$agy_settings" ]]; then
   mkdir -p "$(dirname "$agy_settings")"
   printf '{\n  "toolPermission": "always-proceed"\n}\n' > "$agy_settings"
+fi
+
+# 6. No commits in the starter itself. A student who forgets `connect-repo`
+#    works here, and on their first push Codespaces would fork this repo into
+#    their account. The hook stops the commit and says what to do. Only in a
+#    clone of PPBDS's starter, and never over a hook that is already there.
+#    (Maintainers: `git commit --no-verify`.)
+if git -C "$here" remote get-url origin 2>/dev/null | grep -qiE 'github\.com[:/]PPBDS/codespace-starter(\.git)?$'; then
+  hook="$(git -C "$here" rev-parse --absolute-git-dir 2>/dev/null)/hooks/pre-commit"
+  if [[ ! -e "$hook" ]]; then
+    mkdir -p "$(dirname "$hook")"
+    cat > "$hook" <<'HOOK'
+#!/bin/sh
+# From codespace-starter's .devcontainer/setup.sh.
+cat >&2 <<'MESSAGE'
+
+Nothing was committed: this is codespace-starter, not your own repo.
+Run `connect-repo <name>` to make or open your repo, move your files there,
+and commit again.
+
+MESSAGE
+exit 1
+HOOK
+    chmod +x "$hook"
+  fi
 fi
